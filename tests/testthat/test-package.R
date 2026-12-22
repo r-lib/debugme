@@ -64,6 +64,51 @@ test_that("instrument R6 classes", {
   expect_output(x$hello(), "debugme.*hello mrx")
 })
 
+test_that("instrument R6 classes preserves data.frame fields, #42", {
+  df_pub <- data.frame(
+    ID = c(0, 1, 2, 3),
+    name = c("a", "b", "c", "d"),
+    bool = c(TRUE, FALSE, FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+  df_priv <- data.frame(
+    ID = c(0, 1, 2, 3),
+    name = c("a", "b", "c", "d"),
+    bool = c(TRUE, FALSE, FALSE, FALSE),
+    stringsAsFactors = FALSE
+  )
+
+  env <- new.env()
+  env$testClass <- R6::R6Class(
+    classname = "testClass",
+    public = list(
+      initialize = function() {
+        "!DEBUG init testClass"
+      },
+      get_private_df = function() private$df,
+      df2 = df_pub
+    ),
+    private = list(
+      df = df_priv
+    )
+  )
+
+  withr::local_envvar(DEBUGME = "debugme")
+  refresh_pkg_info()
+  debugme(env, pkg = "debugme")
+
+  expect_s3_class(env$testClass$public_fields$df2, "data.frame")
+  expect_s3_class(env$testClass$private_fields$df, "data.frame")
+  expect_identical(env$testClass$public_fields$df2, df_pub)
+  expect_identical(env$testClass$private_fields$df, df_priv)
+
+  expect_output(obj <- env$testClass$new(), "debugme.*init testClass")
+  expect_s3_class(obj$df2, "data.frame")
+  expect_s3_class(obj$get_private_df(), "data.frame")
+  expect_identical(obj$df2, df_pub)
+  expect_identical(obj$get_private_df(), df_priv)
+})
+
 test_that("parse_package_debug_levels", {
   expect_equal(
     parse_package_debug_levels(

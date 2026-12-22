@@ -35,8 +35,12 @@ instrument <- function(x, pkg = NULL) {
     } else if (is.environment(x) && ! (addr <- env_address(x)) %in% envs) {
       envs <<- c(envs, addr)
       env_recurse(x)
+    } else if (is.object(x)) {
+      x
     } else if (is.list(x)) {
-      recurse(x)
+      nx <- recurse(x)
+      attributes(nx) <- attributes(x)
+      nx
     } else {
       ## Unknown language type, we just silently ignore
       x
