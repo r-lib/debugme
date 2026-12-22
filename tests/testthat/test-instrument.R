@@ -71,3 +71,29 @@ test_that("circular references", {
   env$l <- list(x = env)
   expect_error(instrument(env), NA)
 })
+
+test_that("data frames, S3 list objects, and list attributes are preserved", {
+  df <- data.frame(
+    id = 1:2,
+    msg = c("!DEBUG not a debug call", "ok"),
+    stringsAsFactors = FALSE
+  )
+  df_one_row <- data.frame(
+    msg = "!DEBUG still data",
+    stringsAsFactors = FALSE
+  )
+  lt <- as.POSIXlt("2020-01-01 00:00:00", tz = "UTC")
+  lst <- structure(
+    list(f = function() { "!DEBUG inside list" }, df = df),
+    custom_attr = "keep"
+  )
+
+  expect_identical(instrument(df), df)
+  expect_identical(instrument(df_one_row), df_one_row)
+  expect_identical(instrument(lt), lt)
+
+  lst2 <- instrument(lst)
+  expect_identical(attr(lst2, "custom_attr"), "keep")
+  expect_identical(lst2$df, df)
+  expect_output(lst2$f(), "inside list")
+})
